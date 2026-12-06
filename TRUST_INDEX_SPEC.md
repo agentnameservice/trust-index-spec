@@ -275,6 +275,31 @@ A conforming TI SHOULD discount behavioral signals when the most recent TL event
 A domain transfer detected by the RA (via ACME failure, RDAP registrant handle change, or ProviderID mismatch) produces an `AGENT_REVOKED` event in the TL.
 The TI MUST NOT carry forward behavioral reputation from a revoked registration to a new one on the same FQDN.
 
+#### Cross-RA carry-forward of favorable behavioral reputation
+
+This rule applies when a TI considers favorable behavioral history for carry-forward based on an FQDN or other domain-control evidence and the source and evaluated registrations belong to different RAs or their common RA cannot be verified.
+A manifest or signed credential can carry the observations. The TI still needs verified evidence to attribute them to a registration. Observations verified as belonging to the evaluated registration itself follow the ordinary scoring rules.
+To establish a same-RA match, the TI verifies the set of possible source registrations for the observations. Authenticated TL records must show that each possible source and the evaluated registration were issued by the same RA. The preceding staleness and revocation rules continue to govern same-RA cases.
+
+A TI MUST exclude favorable credit from history covered by this rule unless it verifies evidence independent of current domain control that binds the same party responsible for the agent's activity to the source registration when the observations were made and to the evaluated registration at evaluation time.
+It MUST also verify that the observations are attributable to the source registration and apply to the evaluated agent and activity.
+Missing, conflicting, or unverifiable evidence MUST NOT authorize favorable carry-forward. Fresh registration, ACME validation, matching DNS names or domain-validated certificates, a `did:web` identity relying on the same domain, and the absence of a revocation or transfer event MUST NOT establish continuity, individually or in combination.
+A TI MAY choose which independent evidence and applicability criteria it accepts within these requirements and MAY decline to credit eligible history.
+The existing revocation, decay, and provenance rules and Sections 5.5 and 8.3 continue to apply.
+
+For history covered by this rule, a TI MUST NOT return a higher value in any Trust Vector dimension, a higher `compositeScore` if returned, or a more permissive `recommendedProfile` than it would in an otherwise identical evaluation excluding all ineligible or unknown observations together (the reference evaluation). This applies to cached results as well.
+If an aggregate may contain ineligible or unknown observations, the TI MUST base any favorable contribution on a result verified from eligible observations alone.
+If the TI cannot verify such a result, it MUST withhold favorable credit from that aggregate and exclude it from the reference evaluation. The reference evaluation bounds favorable credit. Existing rules govern any use of negative signals.
+
+**Example (informative).** Company X moves its invoicing agent at `agent.example.com` from RA A to a distinct registration at RA B. The source registration has not been revoked. X presents a vLEI and a signed attestation from each RA linking the registration it issued to X's verified LEI for the relevant period.
+
+- **Required checks illustrated.** The TI verifies the chosen credential under Section 5.3 and checks its validity period and status.
+  It verifies each RA attestation and checks that the source binding covers the review period and the target binding covers the evaluation time.
+  It verifies that the reviews concern the source agent and that authenticated records link both registrations to the same invoicing activity.
+- **TI discretion.** The TI selects acceptable independent evidence, decides whether to use eligible history, and applies its scoring, decay, aggregation, and caching policies within this specification's requirements.
+
+If unrelated company Y registers the same FQDN at RA B using valid domain-control proof, X's reviews give Y no favorable credit. If X registers a different service instead, X's identity alone does not make the invoicing reviews applicable.
+
 ### 2.6 Environment adjustments
 
 The agent's score also depends on the infrastructure around it.
@@ -633,7 +658,7 @@ The ZK proof attests that all verifiers issued valid credentials to the same pri
 
 ### 5.5 Negative reputation portability
 
-Positive reviews travel with the agent as signed Verifiable Credentials. Negative history requires a different mechanism.
+Positive reviews can accompany the agent as signed Verifiable Credentials, subject to the carry-forward rules in Section 2.5. Negative history requires a different mechanism.
 
 An agent that defrauds users at one RA, abandons its identity, and registers fresh at another RA should not start with a clean record. When a principal registers a new agent, the TI SHOULD check the principal binding against federated negative reputation entries.
 
@@ -830,7 +855,7 @@ graph TD
 
 Trust Manifests are portable across TI providers. Because every RA records agent metadata using the same schema, any conforming TI can ingest manifests from any RA. An agent registered at one RA and evaluated by one TI can be re-evaluated by a different TI using the same manifest data.
 
-Reviews, endorsements, and behavioral signals expressed as signed Verifiable Credentials travel with the agent. When an agent moves between RAs, its VC-based signals transfer automatically. The receiving TI verifies the signatures independently.
+Reviews, endorsements, and behavioral signals expressed as signed Verifiable Credentials can accompany the agent across RAs. The receiving TI verifies the signatures independently and applies Section 2.5 before crediting favorable behavioral history covered by that section.
 
 ### 8.2 Consortium governance (CA/Browser Forum model)
 
