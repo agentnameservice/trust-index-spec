@@ -14,7 +14,7 @@ delegate to an agent.
 
 ## The specification
 
-**[TRUST_INDEX_SPEC.md](TRUST_INDEX_SPEC.md)** — spec version 1.1.0, defining
+**[TRUST_INDEX_SPEC.md](TRUST_INDEX_SPEC.md)** — spec version 1.2.0, defining
 Trust Manifest schema version 1.0.0.
 
 An evaluation is a **Trust Vector**: five integers, each 0-100, scored
