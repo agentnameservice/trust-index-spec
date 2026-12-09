@@ -269,36 +269,62 @@ Two properties are required regardless of the decay function chosen. First, disp
 For cached oracle signals, a TI SHOULD apply a freshness penalty when the source is unreachable. The penalty MUST reduce the signal's contribution toward zero as the cache ages. A TI MUST document its freshness penalty function.
 
 **Domain control staleness.** Behavioral reputation accumulates against the FQDN across version bumps.
+Section 2.5.1 applies to favorable carry-forward when the TI cannot verify that the same RA issued both the source and evaluated registrations.
 The TI determines staleness from the TL: each `AGENT_REGISTERED`, `AGENT_RENEWED`, or `AGENT_REVOKED` event carries a timestamp.
 The most recent event for an FQDN is the last time the RA ran ACME domain control validation.
 A conforming TI SHOULD discount behavioral signals when the most recent TL event for the FQDN is older than a provider-defined threshold, because no recent ACME re-validation confirms that the original operator still controls the domain.
 A domain transfer detected by the RA (via ACME failure, RDAP registrant handle change, or ProviderID mismatch) produces an `AGENT_REVOKED` event in the TL.
 The TI MUST NOT carry forward behavioral reputation from a revoked registration to a new one on the same FQDN.
 
-#### Cross-RA carry-forward of favorable behavioral reputation
+#### 2.5.1 Favorable reputation carry-forward when RAs differ or the source RA is unverified
 
 This rule applies when a TI considers favorable behavioral history for carry-forward based on an FQDN or other domain-control evidence and the source and evaluated registrations belong to different RAs or their common RA cannot be verified.
 A manifest or signed credential can carry the observations. The TI still needs verified evidence to attribute them to a registration. Observations verified as belonging to the evaluated registration itself follow the ordinary scoring rules.
-To establish a same-RA match, the TI verifies the set of possible source registrations for the observations. Authenticated TL records must show that each possible source and the evaluated registration were issued by the same RA. The preceding staleness and revocation rules continue to govern same-RA cases.
+Before treating observations as same-RA history, the TI MUST verify evidence that limits their possible sources to one or more identified registrations. It MUST use authenticated TL records to verify that each of those registrations and the evaluated registration have the same `raId`.
+For an aggregate without individual observation timestamps, a verified observation window can help narrow the sources. A log record showing that the FQDN was registered at the time of an observation, or the absence of other registrations in the logs the TI ingests, is insufficient on its own to establish a same-RA match.
+The preceding staleness and revocation rules continue to govern verified same-RA cases.
+An ordinary version upgrade within one RA can lose favorable credit from earlier FQDN-level aggregates unless the TI verifies a same-RA match or meets the conditions below.
+If verified evidence such as transaction records establishes a same-RA match, the preceding rules apply without an additional continuity check under this section.
 
-A TI MUST exclude favorable credit from history covered by this rule unless it verifies evidence independent of current domain control that binds the same party responsible for the agent's activity to the source registration when the observations were made and to the evaluated registration at evaluation time.
-It MUST also verify that the observations are attributable to the source registration and apply to the evaluated agent and activity.
-Missing, conflicting, or unverifiable evidence MUST NOT authorize favorable carry-forward. Fresh registration, ACME validation, matching DNS names or domain-validated certificates, a `did:web` identity relying on the same domain, and the absence of a revocation or transfer event MUST NOT establish continuity, individually or in combination.
+A TI MUST exclude favorable credit from history covered by this rule unless it verifies that evidence independent of domain control binds the same principal responsible for the agent's activity to the source registration at the time of the observations and to the evaluated registration at evaluation time.
+For hosted agents, a verified delegation under Section 4.6 can help identify the principal responsible for the activity in scope. The TI still needs independent evidence of principal continuity.
+The TI MUST also verify that the observations are attributable to the source registration and apply to the evaluated agent and activity.
+Principal continuity alone MUST NOT establish that observations apply to the evaluated agent or activity.
+Missing, conflicting, or unverifiable evidence MUST NOT authorize favorable carry-forward.
+Fresh registration, unverified assertions, the absence of a revocation or transfer event, and proof of past or present control of any domain or DNS zone MUST NOT establish principal continuity, individually or in combination with one another.
+An attestation that repeats a registrant-supplied identifier without verifying the registrant's control of it counts as an unverified assertion for this purpose.
+Examples of domain-control evidence include ACME validation, domain-validated certificates, `did:web`, and DNS-derived ENS identities.
 A TI MAY choose which independent evidence and applicability criteria it accepts within these requirements and MAY decline to credit eligible history.
 The existing revocation, decay, and provenance rules and Sections 5.5 and 8.3 continue to apply.
 
-For history covered by this rule, a TI MUST NOT return a higher value in any Trust Vector dimension, a higher `compositeScore` if returned, or a more permissive `recommendedProfile` than it would in an otherwise identical evaluation excluding all ineligible or unknown observations together (the reference evaluation). This applies to cached results as well.
+For history covered by this rule, a TI MUST NOT return a higher value in any Trust Vector dimension, a higher `compositeScore` if returned, or a more permissive `recommendedProfile` than it would in an otherwise identical evaluation excluding all ineligible or unknown observations together (the reference evaluation).
+For this comparison, the standard profiles are ordered from least to most permissive as `UNTRUSTED`, `READ_ONLY`, `TRANSACTIONAL`, and `FIDUCIARY`.
+For a signed evaluation that includes favorable credit under this rule, the TI MUST set its `validUntil` no later than the earliest known time when the supporting evidence ceases to justify that credit for the evaluated registration, in addition to applying the limit in Section 7.2.
+The observation period specifies which historical observations the evidence covers. The deadline is based on the validity of the evidence for the credit granted in the evaluation.
+The same limits on favorable credit apply to cached evaluations. A TI MUST stop serving a cached evaluation with that credit when the applicable deadline is reached or when it learns that any required evidence is invalid.
+The TI SHOULD periodically recheck the status of revocable evidence while it relies on it for cached favorable credit.
 If an aggregate may contain ineligible or unknown observations, the TI MUST base any favorable contribution on a result verified from eligible observations alone.
-If the TI cannot verify such a result, it MUST withhold favorable credit from that aggregate and exclude it from the reference evaluation. The reference evaluation bounds favorable credit. Existing rules govern any use of negative signals.
+If the TI cannot verify such a result, it MUST withhold favorable credit from that aggregate and exclude it from the reference evaluation. Existing rules govern any use of negative signals.
 
-**Example (informative).** Company X moves its invoicing agent at `agent.example.com` from RA A to a distinct registration at RA B. The source registration has not been revoked. X presents a vLEI and a signed attestation from each RA linking the registration it issued to X's verified LEI for the relevant period.
+**Example (informative).** Company X moves its invoicing agent at `agent.example.com` from RA A to a distinct registration at RA B. The source registration has not been revoked.
+X presents a vLEI and hypothetical signed attestations that the RAs provide voluntarily outside the standard ANS-1 registration event.
+In this example, each RA verified X's vLEI credential chain and a statement, signed with a key that credential authorizes, naming X as the principal responsible for the agent under the registration it issued.
+Each RA attests that it performed those checks and identifies X by its LEI, the registration by `(raId, ansId)`, and the period for which that binding applied.
 
-- **Required checks illustrated.** The TI verifies the chosen credential under Section 5.3 and checks its validity period and status.
-  It verifies each RA attestation and checks that the source binding covers the review period and the target binding covers the evaluation time.
-  It verifies that the reviews concern the source agent and that authenticated records link both registrations to the same invoicing activity.
+- **Principal continuity.** The TI verifies the vLEI under Section 5.3, including its validity period and status. It verifies each RA's signing authority and signature and matches the registration identifiers to authenticated TL records.
+  It checks that the LEI in each attestation matches the LEI in the verified vLEI. It also checks that the source attestation covers the observation period and the target attestation covers the evaluation time.
+- **Review applicability.** One form of evidence the TI can accept is a signed confirmation from the issuer of an earlier review, identifying the review ID, both registrations by `(raId, ansId)`, and the invoicing workflow covered by the migration.
+  The TI verifies both signatures and checks that the confirmation and original review were issued by the same authenticated counterparty. It checks that the original review identifies the source registration and that the review ID and workflow scope match the confirmation.
+  The TI matches both registration identifiers to authenticated TL records. It also checks that the evaluated agent supports the invoicing workflow within the scope of the review.
+  In this example, the target registration includes a metadata hash for its service description. The TI checks the service description against that hash and tests the workflow at an authenticated endpoint whose binding to the target registration it verifies. The test runs in a mode that cannot create or send real invoices.
+  In this example, only reviews supported by those checks are eligible for favorable credit.
 - **TI discretion.** The TI selects acceptable independent evidence, decides whether to use eligible history, and applies its scoring, decay, aggregation, and caching policies within this specification's requirements.
 
-If unrelated company Y registers the same FQDN at RA B using valid domain-control proof, X's reviews give Y no favorable credit. If X registers a different service instead, X's identity alone does not make the invoicing reviews applicable.
+If unrelated company Y registers the same FQDN at RA B using valid domain-control proof, X's reviews give Y no favorable credit. If X registers a different service at RA B instead, X's identity alone does not make the invoicing reviews applicable.
+
+**Note (informative).** Where ANS-0 Verified Identity is available, authenticated link and identity histories for the same `did:key` value can support continuity of key control.
+The TI checks that the source link was active and the identity was `VERIFIED` when each observation being credited was made. It checks that the target link is active and the identity is `VERIFIED` at evaluation time.
+Identifying a legal entity requires additional evidence.
 
 ### 2.6 Environment adjustments
 
@@ -658,7 +684,7 @@ The ZK proof attests that all verifiers issued valid credentials to the same pri
 
 ### 5.5 Negative reputation portability
 
-Positive reviews can accompany the agent as signed Verifiable Credentials, subject to the carry-forward rules in Section 2.5. Negative history requires a different mechanism.
+Positive reviews can accompany the agent as signed Verifiable Credentials. The TI applies Section 2.5.1 before crediting favorable behavioral history covered by that section. Negative history requires a different mechanism.
 
 An agent that defrauds users at one RA, abandons its identity, and registers fresh at another RA should not start with a clean record. When a principal registers a new agent, the TI SHOULD check the principal binding against federated negative reputation entries.
 
@@ -855,7 +881,7 @@ graph TD
 
 Trust Manifests are portable across TI providers. Because every RA records agent metadata using the same schema, any conforming TI can ingest manifests from any RA. An agent registered at one RA and evaluated by one TI can be re-evaluated by a different TI using the same manifest data.
 
-Reviews, endorsements, and behavioral signals expressed as signed Verifiable Credentials can accompany the agent across RAs. The receiving TI verifies the signatures independently and applies Section 2.5 before crediting favorable behavioral history covered by that section.
+Reviews, endorsements, and behavioral signals expressed as signed Verifiable Credentials can accompany the agent across RAs. The receiving TI verifies the signatures independently and applies Section 2.5.1 before crediting favorable behavioral history covered by that section.
 
 ### 8.2 Consortium governance (CA/Browser Forum model)
 
