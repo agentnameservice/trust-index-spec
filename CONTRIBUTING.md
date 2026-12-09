@@ -25,18 +25,25 @@ examples that depend on them in the same pull request.
 
 `TRUST_INDEX_SPEC.md` carries two independent version numbers, stated in its
 header: the spec version and the Trust Manifest schema version it defines.
-Spec version 1.1.0 defines schema version 1.0.0, and non-breaking spec
-revisions do not bump the schema version.
+Spec version 1.1.0 defines schema version 1.0.0.
 
-When proposing a change, say in the pull request which of the two you believe
-it affects:
+The schema version tracks the format of the documents that Appendix A and
+Appendix B define. It changes only when a change makes a document valid or
+invalid, judged by the document alone. A change to how a Trust Index
+evaluates, scores, caches, or reports on valid documents does not change the
+schema version, even when that change adds or changes a MUST.
+
+When proposing a change, say in the pull request which class you believe it
+belongs to:
 
 - **Editorial** (wording, examples, clarification that does not change a
   conformance requirement): neither version changes.
-- **Spec revision** (a new SHOULD/MAY, a new signal, added prose): bump the
-  spec version; leave the schema version alone.
+- **Spec revision** (a new SHOULD/MAY, a new signal, added prose, or a new or
+  changed MUST on Trust Index behavior that leaves the set of valid documents
+  unchanged): bump the spec version; leave the schema version alone.
 - **Schema change** (a field added, renamed, or removed in Appendix A or
-  Appendix B, or a changed conformance MUST): bump both, and note the
-  migration path for existing manifests. Section 3.4 defines the
+  Appendix B, or a new or changed MUST that makes a document valid or
+  invalid): bump both, and note the migration path for existing
+  manifests. Section 3.4 defines the
   current/deprecated/rejected lifecycle that governs how signal schema
   versions retire.
