@@ -1,8 +1,8 @@
 # Trust Index Open Specification
 
-Version 1.1.0 | 2026-03-20
+Version 1.2.0 | 2026-12-07
 
-*Spec version 1.1.0 defines Trust Manifest schema version 1.0.0.
+*Spec version 1.2.0 defines Trust Manifest schema version 1.0.0.
 Non-breaking spec revisions do not bump the schema version.*
 
 ---
@@ -269,11 +269,19 @@ Two properties are required regardless of the decay function chosen. First, disp
 For cached oracle signals, a TI SHOULD apply a freshness penalty when the source is unreachable. The penalty MUST reduce the signal's contribution toward zero as the cache ages. A TI MUST document its freshness penalty function.
 
 **Domain control staleness.** Behavioral reputation accumulates against the FQDN across version bumps.
-The TI determines staleness from the TL: each `AGENT_REGISTERED`, `AGENT_RENEWED`, or `AGENT_REVOKED` event carries a timestamp.
-The most recent event for an FQDN is the last time the RA ran ACME domain control validation.
-A conforming TI SHOULD discount behavioral signals when the most recent TL event for the FQDN is older than a provider-defined threshold, because no recent ACME re-validation confirms that the original operator still controls the domain.
-A domain transfer detected by the RA (via ACME failure, RDAP registrant handle change, or ProviderID mismatch) produces an `AGENT_REVOKED` event in the TL.
-The TI MUST NOT carry forward behavioral reputation from a revoked registration to a new one on the same FQDN.
+A conforming TI SHOULD discount behavioral signals when it lacks authenticated evidence of domain
+validation within its freshness threshold. `AGENT_REGISTERED` attests that the registration passed
+domain validation by activation. Use the validation time when it is available.
+
+`AGENT_RENEWED` publishes the complete certificate snapshot after either Server Certificate renewal
+or Identity Certificate rotation. Rotation requires no domain challenge, and server renewal can
+reuse a prior ACME authorization. Advance the domain-validation time only with evidence dating a
+fresh validation of that FQDN. A new fingerprint, a renewal timestamp, or an `AGENT_REVOKED`
+timestamp alone cannot establish one. See [ANS-1 §7](https://github.com/agentnameservice/ans-spec/blob/main/spec/ans-1-registration.md#7-lifecycle-operations).
+
+If the operator or RA revokes a registration following a domain transfer, the TL records
+`AGENT_REVOKED`. The TI MUST NOT carry forward behavioral reputation from a revoked registration
+to a new one on the same FQDN.
 
 ### 2.6 Environment adjustments
 

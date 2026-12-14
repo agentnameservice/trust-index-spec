@@ -25,7 +25,7 @@ examples that depend on them in the same pull request.
 
 `TRUST_INDEX_SPEC.md` carries two independent version numbers, stated in its
 header: the spec version and the Trust Manifest schema version it defines.
-Spec version 1.1.0 defines schema version 1.0.0, and non-breaking spec
+Spec version 1.2.0 defines schema version 1.0.0, and non-breaking spec
 revisions do not bump the schema version.
 
 When proposing a change, say in the pull request which of the two you believe
