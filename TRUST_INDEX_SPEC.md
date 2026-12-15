@@ -87,13 +87,13 @@ A conforming provider MAY use any scoring algorithm, signal weights, or caching 
 
 The ANS architecture (DESIGN.md) provides the sealed events, certificates, and DNS records that the Trust Index scores:
 
-| ANS concept | DESIGN.md | How the TI uses it |
+| ANS concept | Reference | How the TI uses it |
 | :--- | :--- | :--- |
 | **Three-layer trust framework** | §2.4 | Layer 1 (RA-sealed identity) feeds the integrity and identity dimensions. Layer 2 (third-party attestations in the ANS Trust Card's `verifiableClaims` array, when a Trust Card is hosted) feeds solvency, safety, and portions of behavior. Layer 3 (real-time behavioral signals) feeds behavior and updates all dimensions over time. |
 | **Verification tiers** | §4.1.1 | The TI derives the tier from the manifest and reports it in the evaluation response. The tier reflects what the agent's DNS and TL posture supports, not what any specific client checked. See Section 6. |
 | **Log-sealing boundary** | §5.0, §5.1.2 step d | The integrity dimension depends on the TL's immutability guarantee. The KMS signs each checkpoint. Trust Manifest integrity signals are meaningful only because this property holds. |
-| **Version coexistence** | §5.2 | Multiple ACTIVE versions of the same agent can coexist. Each version has its own ANSName, Identity Certificate, and TL entry. A conforming TI MUST score each ACTIVE version independently. |
-| **Dual-certificate model** | §3.3, ADR 006 | The identity dimension treats Identity Certificates (Private CA, version-bound) differently from Server Certificates (Public CA, FQDN-bound). See Section 4.1. |
+| **Registration coexistence** | [ANS-2 §2.3](https://github.com/agentnameservice/ans-spec/blob/dbb8fd4737d4088d1e9c5a69e4d6e83eeb0a9211/spec/ans-2-versioned-naming.md#23-coexistence) | One versionless name and multiple versioned names can coexist on the same host. A conforming TI MUST score each ACTIVE registration independently. If an RA reassigns a versionless name after revocation, the new registration has its own ID and signed history. |
+| **Dual-certificate model** | §3.3, ADR 006 | The identity dimension treats Identity Certificates authorized for a registration differently from Server Certificates used for transport security. See Section 4.1. |
 | **Conformance roles** | §1.9 | The TI is one of five conformance roles. RA and TL conformance require the full protocol for their respective components. Discovery Services, Trust Index providers, and Verifiers have separate, narrower requirements. |
 
 ```mermaid
@@ -716,7 +716,9 @@ A client SDK implementing verification tiers SHOULD compose two independent veri
 A client requests a trust evaluation by identifying the agent and optionally specifying a profile and interaction context.
 
 **Required parameter:**
-- `agentId`: The agent's ANSName, UUID, or Universal Agent ID (HCS-14 AID format `[DRAFT]`). A conforming TI MUST accept ANSName format. A TI SHOULD accept UUID and MAY accept AID format.
+- `agentId`: The agent's ANSName, UUID, or Universal Agent ID (HCS-14 AID format `[DRAFT]`). A conforming TI MUST accept both versioned and versionless ANSNames. A TI SHOULD accept UUID and MAY accept AID format.
+
+For example, `ans://agent.example.com` and `ans://v1.0.0.agent.example.com` identify separate registrations. A request for the first name selects the versionless registration even when a newer versioned registration exists.
 
 **Optional parameters:**
 - `profile`: A named trust profile (e.g., `general`, `librarian`, `banker`, `doctor`, `contractor`). Each profile applies different weights to the five dimensions. If omitted, the TI uses its default profile.
@@ -968,8 +970,17 @@ This is the canonical schema. Where inline descriptions in the specification bod
       "properties": {
         "ansName": {
           "type": "string",
-          "pattern": "^ans://v[0-9]+\\.[0-9]+\\.[0-9]+\\..+$",
-          "description": "Versioned agent identifier. The pattern is a structural hint; the RA validates against RFC 1123 hostname rules."
+          "description": "The versioned or versionless ANSName assigned by the RA. These patterns check the structure. The RA validates the full name under ANS-2 Section 2.",
+          "examples": ["ans://v1.0.0.agent.example.com", "ans://agent.example.com"],
+          "oneOf": [
+            { "pattern": "^ans://v[0-9]+\\.[0-9]+\\.[0-9]+\\..+$" },
+            {
+              "description": "The versionless form allows up to 253 hostname characters after ans:// and excludes the reserved version prefix.",
+              "maxLength": 259,
+              "pattern": "^ans://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+              "not": { "pattern": "^ans://v[0-9]+\\.[0-9]+\\.[0-9]+\\." }
+            }
+          ]
         },
         "agentHost": { "type": "string", "format": "hostname" },
         "registrarId": { "type": "string", "description": "RA Identifier. The field name is historical; it identifies a Registration Authority, not a domain name registrar." },
