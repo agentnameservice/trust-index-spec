@@ -278,16 +278,24 @@ The TI MUST NOT carry forward behavioral reputation from a revoked registration 
 #### 2.5.1 Favorable reputation carry-forward between registrations
 
 This section applies to favorable carry-forward between distinct registrations based on an FQDN or other domain-control evidence.
-A manifest or signed credential can carry the observations. The TI still needs verified evidence to attribute them to a registration. Observations verified as belonging to the evaluated registration itself follow the ordinary scoring rules.
-Before treating observations as same-RA history, the TI MUST verify evidence that limits their possible sources to one or more identified registrations. It MUST use authenticated TL records to verify that each of those registrations and the evaluated registration have the same `raId`.
-For an aggregate without individual observation timestamps, a verified observation window can help narrow the sources. A log record showing that the FQDN was registered at the time of an observation, or the absence of other registrations in the logs the TI ingests, is insufficient on its own to establish a same-RA match.
+A manifest or signed credential can carry the observations. The TI still needs verified evidence to attribute them to a registration. Observations verified as belonging to the evaluated registration itself follow the ordinary scoring rules, including across software releases that keep the same registration (ANS-1 Section 7.1).
 
-**Same FQDN and same RA.** If the TI verifies that every possible source registration shares the evaluated registration's FQDN and issuing RA, it MUST exclude favorable credit from that history, including across version upgrades,
+For this section, a registration's `raId` is the value on its authenticated `AGENT_REGISTERED` event. Each run of an RA instance has a unique `raId` (ANS-4 Section 6).
+Within a TL, later events preserve the registration ID, host and assigned name, but a different RA instance can sign them (ANS-1 Section 6 and ANS-4 Section 4.1).
+The TI MUST NOT disregard an authenticated later event for that registration, including `AGENT_REVOKED`, solely because its `raId` differs from the one on the `AGENT_REGISTERED` event.
+
+Before applying the **Same FQDN and same `raId` within one TL** rule below, the TI MUST verify evidence that limits the possible sources of the observations to one or more identified registrations.
+It MUST verify from authenticated records in a single TL that the `AGENT_REGISTERED` events for all possible source registrations and the evaluated registration carry the same `raId`.
+For an aggregate without individual observation timestamps, a verified observation window can help narrow the sources. A log record showing that the FQDN was registered at the time of an observation, or the absence of other registrations in the logs the TI ingests, is insufficient on its own to establish the full set of possible source registrations.
+
+**Same FQDN and same `raId` within one TL.** If the TI verifies the `raId` match above and every possible source registration shares the evaluated registration's FQDN, it MUST exclude favorable credit from that history,
 unless it verifies evidence independent of domain control that the same principal was responsible for the agent's activity under each possible source registration at the relevant observation times and is responsible under the evaluated registration at evaluation time.
 
-**Other covered cases.** A TI MUST exclude favorable credit from history in all other cases covered by this section, including when the source and evaluated registrations belong to different RAs or their common RA cannot be verified,
+**Other covered cases.** A TI MUST exclude favorable credit from history in all other cases covered by this section
 unless it verifies that evidence independent of domain control binds the same principal responsible for the agent's activity to the source registration at the time of the observations and to the evaluated registration at evaluation time.
 The TI MUST verify that the observations are attributable to that source registration.
+These requirements apply even within one RA if the TI cannot verify in a single TL that every possible source registration has the evaluated registration's `raId`.
+For example, registrations issued before and after a restart or by different instances of the same RA have different `raId` values.
 
 In either case, the TI MUST verify that the observations apply to the evaluated agent and activity. Principal continuity alone MUST NOT establish that applicability.
 For carry-forward on the same FQDN, if any possible source registration has been revoked, the TI MUST withhold favorable credit from the affected observations unless verified evidence rules out every revoked registration as a source of those observations.
@@ -324,7 +332,8 @@ Each RA attests that it performed those checks and identifies X by its LEI, the 
 
 If unrelated company Y registers the same FQDN at RA B using valid domain-control proof, X's reviews give Y no favorable credit. If X registers a different service at RA B instead, X's identity alone does not make the invoicing reviews applicable.
 
-**Note (informative).** Where an RA supports ANS-0 Verified Identity, authenticated identity and link event histories can support continuity checks for version upgrades within that RA.
+**Note (informative).** Where an RA supports ANS-0 Verified Identity, authenticated identity and link event histories can support continuity checks between distinct registrations within that RA.
+Under **Other covered cases**, the TI still needs to attribute the observations to the source registration.
 The TI checks that every possible source registration had an active link to the same `identityId` at each credited observation time for which it is a possible source.
 It checks that the evaluated registration has an active link to that `identityId` at evaluation time.
 It checks that the identity remained `VERIFIED` from the first credited observation through evaluation, with no `IDENTITY_REVOKED` event through evaluation. The TI can also check that all `IDENTITY_VERIFIED` and `IDENTITY_UPDATED` events for that `identityId` report the same `providerId`.
